@@ -19,10 +19,9 @@ parser.add_argument("--output", type=Path, default=repo / "dist/doc-extract-skil
 parser.add_argument("--sync-codebuddy", type=Path, metavar="DIR", help="同时更新 DIR/doc-extract/")
 args = parser.parse_args(sys.argv[2:])
 
-# Apply exclusions to directory names too, before traversing their contents.
 excluded = (
     ".*", "__pycache__", "tests", "runtime", "windows-pack", "venv", "dist",
-    "a23_llm_config.local.json*", "*.py[cod]", "*.key", "*.pem", "*.db", "*.db-*",
+    "*.py[cod]", "*.key", "*.pem", "*.db", "*.db-*",
     "*.sqlite*", "*.exe", "*.msi", "*.zip", "*.dmg", "*.pkg", "*.whl", "*.app",
 )
 
@@ -34,7 +33,6 @@ def ignore(directory, names):
         if path.is_symlink() or any(fnmatchcase(name.casefold(), pattern) for pattern in excluded):
             skipped.append(name)
         elif not path.is_dir():
-            # The skill's own source checks allow Python, shell and Markdown files.
             if not path.is_file() or path.suffix.lower() not in {".py", ".sh", ".md"}:
                 skipped.append(name)
     return skipped
@@ -45,10 +43,16 @@ def overlaps(first, second):
 
 
 entry = source / "SKILL.md"
+if source != source.resolve() or entry.is_symlink() or not entry.is_file():
+    parser.error("技能源目录需要原始 SKILL.md 文件")
+
 scripts = source / "scripts"
-if (source != source.resolve() or entry.is_symlink() or not entry.is_file()
-        or scripts.is_symlink() or not scripts.is_dir()):
-    parser.error("技能源目录需要原始 SKILL.md 文件和 scripts/ 目录")
+include_scripts = (
+    scripts.exists()
+    and not scripts.is_symlink()
+    and scripts.is_dir()
+    and any(scripts.iterdir())
+)
 
 output = args.output.parent.resolve() / args.output.name
 if output.is_dir() or overlaps(output, source):
@@ -68,9 +72,9 @@ with TemporaryDirectory(prefix=".pack-skill-", dir=stage_parent) as stage:
     bundle = Path(stage) / source.name
     bundle.mkdir()
     shutil.copy2(entry, bundle / entry.name)
-    shutil.copytree(scripts, bundle / "scripts", ignore=ignore)
+    if include_scripts:
+        shutil.copytree(scripts, bundle / "scripts", ignore=ignore)
 
-    # Build a fresh archive so repeated builds cannot retain obsolete entries.
     with TemporaryDirectory(prefix=".pack-zip-", dir=output.parent) as temp:
         archive = Path(temp) / "skill.zip"
         with ZipFile(archive, "w", compression=ZIP_DEFLATED) as package:
