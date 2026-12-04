@@ -1,7 +1,5 @@
 .env
 .env.*
-.a23_token*
-A23_llm_config.local.json*
 *.db
 *.db-*
 *.sqlite*
