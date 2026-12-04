@@ -1,11 +1,13 @@
 ---
 name: doc-extract
-description: 从 Excel、Word、PDF 提取结构化字段和明细，批量解析文档，按模板回填并导出 Word 或 Excel。优先使用本机可运行的文档智能提取官方引擎，仅有 Codex 时可由助手直接处理。
+description: 从 Excel、Word、PDF 提取结构化字段和明细，批量解析文档，按模板回填并导出 Word 或 Excel。优先使用本机可运行的文档智能提取官方引擎，仅有助手、没有官方引擎时可由助手直接处理。
 ---
 
 # 文档智能提取
 
-把本独立技能包作为项目导入 Codex，或将仓库的 `.agents/skills/doc-extract/` 整个目录拷到 `~/.agents/skills/doc-extract/`。只要有 Codex 即可使用。Python、`Doc_extract` 源码和「文档智能提取」安装程序均为可选条件。
+在 Codex 或 DeepSeek Harness 中打开本仓库，或将 `.agents/skills/doc-extract/` 复制到 `~/.agents/skills/doc-extract/`。Codex 用 `$doc-extract` 调用。DeepSeek Harness 也会发现 `~/.dsh/skills/doc-extract/`，用 `/doc-extract` 调用。
+
+在 Work Buddy 的「技能 → 添加技能 → 上传技能」中导入本仓库打包脚本生成的 zip，或将同一技能目录复制到项目 `.codebuddy/skills/doc-extract/` 或用户 `~/.codebuddy/skills/doc-extract/`，用 `/doc-extract` 调用。三个客户端均可用自然语言描述提取任务，导入无需预装 Python、`Doc_extract` 源码或「文档智能提取」安装程序。
 
 先确认可读取的源文件、提取要求、可选模板和要交付的文件格式。Excel 明细通常逐行输出，单份合同等通常按字段输出。用户已给出字段或模板时直接采用。向用户交付时说明实际使用的模式。
 
@@ -14,7 +16,7 @@ description: 从 Excel、Word、PDF 提取结构化字段和明细，批量解�
 1. **本地官方源码。** 优先用用户已有的 `demo/main.py` 和 `demo/backend/`。助手可指定 `--demo` 或 `DOC_EXTRACT_DEMO`，也会检查当前项目和常见的相邻 `Doc_extract` 目录。用对应虚拟环境或已有依赖的 Python 启动 `uvicorn main:app`，仅绑定 `127.0.0.1`，让系统分配端口。辅助脚本管理进程并在结束时关闭。临时令牌只放在子进程环境。源码运行产生的业务文件位于用户选择的产品根。不要把仅供审查、或含本地密钥与业务库的工作副本当作运行根来启动或导入。
 2. **固定版本官方缓存。** 优先复用已准备好的 `v1.0.0` 缓存。允许首次获取时使用 `--fetch`，从公开仓库 `WilliamSharks/Doc_extract` 的固定 tag 读取目录，仅下载 `demo/main.py`、`demo/requirements.txt` 和 `demo/backend/` 下的 Python 源码。依赖安装到该版本缓存的 `.venv`。Linux/macOS 缓存位于 `${XDG_CACHE_HOME:-$HOME/.cache}/doc-extract/v1.0.0/`，Windows 位于 `%LOCALAPPDATA%\doc-extract\cache\v1.0.0\`。安装包、runtime、数据库、密钥和本地模型配置均不属于下载内容。网络或依赖不可用时继续下一顺位。
 3. **本机已启动的官方程序。** 探测 `http://127.0.0.1:8000/health`，要求 `status=healthy` 和 `module=unified`，再在内存中使用 Bearer 令牌查 `GET /llm/config/status` 的 `model_ready`。令牌依次取自 `A23_API_TOKEN`、`--program-dir` 指定的程序根或其产品子目录内已有的 `.a23_token`，以及 Windows 默认程序目录 `%LOCALAPPDATA%\Programs\文档智能提取` 下已有的令牌。其他平台跳过 Windows 默认目录。只复用已在运行的服务。缺少 PATH 上的 Python 时也检查已有产品 venv；如只有安装程序，使用本机具有文件上传能力的 HTTP 客户端按下面的协议调用。
-4. **助手直接处理。** 前三项均无可用官方引擎，或它们均缺少可用用户模型配置时，使用当前助手已有模型。只有 Codex、没有 Python / 产品源码 / 安装程序时直接执行此项。必须明确告知用户「本次由助手使用已有模型直接处理文档，不是正在调用官方引擎。」继续完成下列抽取步骤。收到 `mode=assistant` 只是交回助手的信号，文档尚待处理。
+4. **助手直接处理。** 前三项均无可用官方引擎，或它们均缺少可用用户模型配置时，使用当前助手已有模型。只有助手、没有 Python / 产品源码 / 安装程序时直接执行此项。必须明确告知用户「本次由助手使用已有模型直接处理文档，不是正在调用官方引擎。」继续完成下列抽取步骤。收到 `mode=assistant` 只是交回助手的信号，文档尚待处理。
 
 **运行官方流程。** 在技能目录下使用 `python3 -B scripts/doc_extract.py`（Windows 也可用 `py -3`），或使用 `sh scripts/run.sh`。辅助脚本使用 Python 3.10 及以上的标准库。`--probe` 只查服务和模型状态。正式提交时只运行一次，可直接传多份文件，省去单独探测。
 
