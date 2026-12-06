@@ -43,6 +43,16 @@ class PackTestCase(unittest.TestCase):
         self.workdir = Path(tempfile.mkdtemp(prefix="pack-skill-test-"))
         self.addCleanup(shutil.rmtree, self.workdir, ignore_errors=True)
 
+    def _assert_same_path(self, printed: str, expected: Path) -> None:
+        # Windows 上同一用户目录可能是 8.3 短路径（RUNNER~1）或长路径（runneradmin）。
+        self.assertEqual(Path(printed).resolve(), Path(expected).resolve())
+
+    def _assert_printed_paths(self, printed: list[str], expected: list[Path]) -> None:
+        self.assertEqual(
+            [Path(line).resolve() for line in printed],
+            [Path(path).resolve() for path in expected],
+        )
+
     def _zip_names(self, archive: Path) -> list[str]:
         with zipfile.ZipFile(archive) as zf:
             return zf.namelist()
@@ -98,7 +108,7 @@ class PackSkillTests(PackTestCase):
             text=True,
         )
         self.assertTrue(output.is_file())
-        self.assertIn(str(output), result.stdout)
+        self._assert_printed_paths(result.stdout.splitlines(), [output])
         names = self._zip_names(output)
         self._assert_zip_layout(names)
         self.assertFalse(any(name.startswith("doc-extract/scripts/") for name in names))
@@ -187,14 +197,14 @@ class PythonPackTests(PackTestCase):
         repo = self._fixture_repo()
         output = repo / "dist" / "doc-extract-skill.zip"
         result = self._run_python(repo=repo)
-        self.assertEqual(result.stdout.splitlines(), [str(output)])
+        self._assert_printed_paths(result.stdout.splitlines(), [output])
         self._check_archive(output)
 
     def test_python_custom_output(self) -> None:
         relative = Path("output dir") / "custom.zip"
         result = self._run_python("--output", relative)
         output = self.workdir / relative
-        self.assertEqual(result.stdout.splitlines(), [str(output)])
+        self._assert_printed_paths(result.stdout.splitlines(), [output])
         self._check_archive(output)
 
     def test_skill_and_readme_isolation(self) -> None:
@@ -226,8 +236,11 @@ class PythonPackTests(PackTestCase):
 
         result = self._run_python(*args)
         lines = result.stdout.splitlines()
-        self.assertEqual(lines[-1], str(output))
-        self.assertCountEqual(lines[:-1], [str(path) for path in destinations])
+        self._assert_same_path(lines[-1], output)
+        self.assertCountEqual(
+            [Path(line).resolve() for line in lines[:-1]],
+            [Path(path).resolve() for path in destinations],
+        )
         self._check_archive(output)
         for destination in destinations:
             self.assertEqual(self._tree(destination), self._tree(SOURCE))
