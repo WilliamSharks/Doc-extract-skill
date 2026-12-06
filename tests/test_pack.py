@@ -1,16 +1,18 @@
-"""Structure checks for scripts/pack_skill.sh."""
+"""Check both packaging entry points and the published skill documents."""
 
 from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 REPO = Path(__file__).resolve().parents[1]
 PACK = REPO / "scripts" / "pack_skill.sh"
+PY_PACK = PACK.with_suffix(".py")
 SOURCE = REPO / ".agents" / "skills" / "doc-extract"
 FORBIDDEN_SUFFIXES = {".pyc", ".pyo", ".env", ".key", ".pem", ".exe", ".msi", ".zip", ".db"}
 FORBIDDEN_NAMES = {".env", "__pycache__", "runtime", "windows-pack"}
@@ -36,7 +38,7 @@ FORBIDDEN_TEXT = (
 )
 
 
-class PackSkillTests(unittest.TestCase):
+class PackTestCase(unittest.TestCase):
     def setUp(self) -> None:
         self.workdir = Path(tempfile.mkdtemp(prefix="pack-skill-test-"))
         self.addCleanup(shutil.rmtree, self.workdir, ignore_errors=True)
@@ -50,9 +52,11 @@ class PackSkillTests(unittest.TestCase):
         self.assertFalse(any("doc-extract-skill/doc-extract/" in name for name in names))
         self.assertFalse(any(name == "README.md" or name.startswith("README.md/") for name in names))
         for name in names:
-            parts = Path(name).parts
+            parts = PurePosixPath(name).parts
             self.assertEqual(parts[0], "doc-extract")
             self.assertNotIn("tests", parts)
+            self.assertNotIn("scripts", parts)
+            self.assertNotIn("README.md", parts)
             self.assertNotIn("__pycache__", parts)
             if Path(name).name in FORBIDDEN_NAMES or Path(name).suffix.lower() in FORBIDDEN_SUFFIXES:
                 self.fail(f"禁入文件出现在 zip 中: {name}")
@@ -73,6 +77,18 @@ class PackSkillTests(unittest.TestCase):
         self.assertNotIn("disable-model-invocation: true", text)
         self.assertNotIn("allowed-tools", text)
 
+    def _fixture_repo(self) -> Path:
+        repo = self.workdir / "test repo"
+        skill = repo / SOURCE.relative_to(REPO)
+        skill.mkdir(parents=True)
+        shutil.copy2(SOURCE / "SKILL.md", skill / "SKILL.md")
+        (repo / "scripts").mkdir()
+        shutil.copy2(PY_PACK, repo / PY_PACK.relative_to(REPO))
+        return repo
+
+
+@unittest.skipUnless(shutil.which("bash"), "the shell wrapper requires bash")
+class PackSkillTests(PackTestCase):
     def test_pack_real_source_layout_and_frontmatter(self) -> None:
         output = self.workdir / "doc-extract-skill.zip"
         result = subprocess.run(
@@ -93,10 +109,8 @@ class PackSkillTests(unittest.TestCase):
         self._assert_skill_text(text)
 
     def test_pack_excludes_junk_beside_skill_entry(self) -> None:
-        temp_repo = self.workdir / "repo"
+        temp_repo = self._fixture_repo()
         skill = temp_repo / ".agents" / "skills" / "doc-extract"
-        skill.mkdir(parents=True)
-        shutil.copy2(SOURCE / "SKILL.md", skill / "SKILL.md")
         (skill / "__pycache__").mkdir()
         (skill / "__pycache__" / "ignored.pyc").write_bytes(b"no")
         (skill / ".env").write_text("SECRET=1\n", encoding="utf-8")
@@ -105,7 +119,6 @@ class PackSkillTests(unittest.TestCase):
         (skill / "tests").mkdir()
         (skill / "tests" / "test_x.py").write_text("x", encoding="utf-8")
         pack_dir = temp_repo / "scripts"
-        pack_dir.mkdir()
         shutil.copy2(PACK, pack_dir / "pack_skill.sh")
         output = self.workdir / "from-temp.zip"
         subprocess.run(
@@ -153,6 +166,169 @@ class PackSkillTests(unittest.TestCase):
         for path in destination.rglob("*"):
             self.assertNotIn(path.name, {".env", "__pycache__", "leftover.txt"})
             self.assertNotIn(path.suffix.lower(), {".pyc", ".pyo", ".key", ".pem"})
+
+
+class PythonPackTests(PackTestCase):
+    def _run_python(self, *args, repo=REPO, check=True):
+        return subprocess.run(
+            [sys.executable, str(repo / PY_PACK.relative_to(REPO)), *map(str, args)],
+            cwd=self.workdir,
+            capture_output=True,
+            text=True,
+            check=check,
+        )
+
+    def _check_archive(self, output: Path) -> None:
+        self._assert_zip_layout(self._zip_names(output))
+        with zipfile.ZipFile(output) as archive:
+            self.assertEqual(archive.read("doc-extract/SKILL.md"), (SOURCE / "SKILL.md").read_bytes())
+
+    def test_python_default_output(self) -> None:
+        repo = self._fixture_repo()
+        output = repo / "dist" / "doc-extract-skill.zip"
+        result = self._run_python(repo=repo)
+        self.assertEqual(result.stdout.splitlines(), [str(output)])
+        self._check_archive(output)
+
+    def test_python_custom_output(self) -> None:
+        relative = Path("output dir") / "custom.zip"
+        result = self._run_python("--output", relative)
+        output = self.workdir / relative
+        self.assertEqual(result.stdout.splitlines(), [str(output)])
+        self._check_archive(output)
+
+    def test_skill_and_readme_isolation(self) -> None:
+        self._assert_skill_text((SOURCE / "SKILL.md").read_text(encoding="utf-8"))
+        for path in (SOURCE / "SKILL.md", REPO / "README.md"):
+            with self.subTest(document=path.name):
+                text = path.read_text(encoding="utf-8")
+                for phrase in FORBIDDEN_TEXT:
+                    self.assertNotIn(phrase, text)
+
+    @staticmethod
+    def _tree(root: Path) -> dict:
+        return {path.relative_to(root): path.read_bytes() if path.is_file() else None
+                for path in root.rglob("*")}
+
+    def _check_sync(self, *options) -> None:
+        output = self.workdir / "sync.zip"
+        args = ["--output", output]
+        destinations = []
+        for option, directory in options:
+            parent = self.workdir / directory / "skills"
+            destination = parent / SOURCE.name
+            stale = destination / "old" / "leftover.md"
+            stale.parent.mkdir(parents=True, exist_ok=True)
+            stale.write_bytes(b"old")
+            (destination / "SKILL.md").write_bytes(b"obsolete")
+            args.extend([option, parent])
+            destinations.append(destination)
+
+        result = self._run_python(*args)
+        lines = result.stdout.splitlines()
+        self.assertEqual(lines[-1], str(output))
+        self.assertCountEqual(lines[:-1], [str(path) for path in destinations])
+        self._check_archive(output)
+        for destination in destinations:
+            self.assertEqual(self._tree(destination), self._tree(SOURCE))
+
+    def test_sync_each_directory(self) -> None:
+        for directory in (".codebuddy", ".agents", ".dsh"):
+            with self.subTest(directory=directory):
+                self._check_sync(("--sync", directory))
+
+    def test_sync_all_directories_together(self) -> None:
+        self._check_sync(("--sync", ".codebuddy"), ("--sync", ".agents"), ("--sync", ".dsh"))
+
+    def test_sync_compatible_alias(self) -> None:
+        self._check_sync(("--sync-codebuddy", ".codebuddy"))
+        self._check_sync(("--sync-codebuddy", ".codebuddy"), ("--sync", ".agents"), ("--sync", ".dsh"))
+
+    def test_reject_overlapping_paths_before_updates(self) -> None:
+        parent = self.workdir / "skills"
+        destination = parent / SOURCE.name
+        destination.mkdir(parents=True)
+        previous = destination / "previous.md"
+        previous.write_bytes(b"keep")
+        output = self.workdir / "previous.zip"
+        output.write_bytes(b"keep zip")
+        for archive, other in (
+            (output, SOURCE.parent),
+            (SOURCE / "invalid.zip", self.workdir / "other"),
+            (destination / "invalid.zip", self.workdir / "other"),
+            (output, destination / "inside"),
+        ):
+            with self.subTest(archive=archive, other=other):
+                result = self._run_python("--output", archive, "--sync", parent, "--sync", other, check=False)
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(previous.read_bytes(), b"keep")
+                self.assertEqual(output.read_bytes(), b"keep zip")
+
+    def test_later_sync_error_preserves_previous_output_and_copy(self) -> None:
+        output = self.workdir / "previous.zip"
+        output.write_bytes(b"original zip")
+        first = self.workdir / "first"
+        original = first / SOURCE.name / "previous.md"
+        original.parent.mkdir(parents=True)
+        original.write_bytes(b"original skill")
+        invalid = self.workdir / "file"
+        invalid.write_bytes(b"already a file")
+        result = self._run_python("--output", output, "--sync", first, "--sync", invalid, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(output.read_bytes(), b"original zip")
+        self.assertEqual(list(original.parent.iterdir()), [original])
+        self.assertEqual(original.read_bytes(), b"original skill")
+
+    def test_tighten_continuous_extract_and_spot_check(self) -> None:
+        skill = (SOURCE / "SKILL.md").read_text(encoding="utf-8")
+        readme = (REPO / "README.md").read_text(encoding="utf-8")
+        self._assert_skill_text(skill)
+        for phrase in ("已提取", "留空", "待核", "未能读取"):
+            self.assertIn(phrase, skill)
+            self.assertIn(phrase, readme)
+
+        for document in (skill, readme):
+            with self.subTest(document="SKILL.md" if document is skill else "README.md"):
+                self.assertIn("同一次调用里连续", document)
+                self.assertIn("一次性交付", document)
+                self.assertIn("只确认文件能打开", document)
+                self.assertIn("能读到哪些表或页", document)
+                self.assertIn("不要在这一步把全部数据先通读完", document)
+                self.assertIn("实质阅读并进第 3 步抽取和核对", document)
+                self.assertIn("边抽边核", document)
+                self.assertIn("只抽查行数、关键单元格", document)
+                self.assertNotIn("初读", document)
+                self.assertNotIn("初次通读", document)
+                self.assertNotIn("不省略初读", document)
+                self.assertNotIn("核对应填位置", document)
+                self.assertNotIn("对照原文核对", document)
+                self.assertNotIn("助手先确认可读范围，再按锁定的规范提取并核对出处。", document)
+
+        self.assertIn("不得省略步骤内容", skill)
+        self.assertIn("不是每做完一步就停下来向用户请示或等待同意", skill)
+        self.assertIn("中途不要向用户逐项确认", skill)
+        self.assertIn("不是向用户征求读取许可", skill)
+        self.assertIn("不要为了逐项请示而卡住整单交付", skill)
+        self.assertIn("严禁不读原文就填", skill)
+        self.assertIn("交付前不要再通读原文", skill)
+        self.assertIn("也不要把输出表或整份结果再逐行走一遍", skill)
+        self.assertIn("已经标记的冲突项", skill)
+        self.assertIn("不要抽查全部应填位置", skill)
+        self.assertIn("也不要整表复核", skill)
+        self.assertIn("只回到相关出处位点修正", skill)
+        self.assertIn("禁止为自检再通读整份源文件", skill)
+
+        step_one = skill.split("2. **先锁定提取规范，再动笔。**", 1)[0]
+        self.assertIn("1. **先确认可读范围。**", step_one)
+        self.assertNotIn("全部数据行", step_one)
+        self.assertNotIn("逐页读取文字和表格", step_one)
+        self.assertNotIn("按正文和表格的阅读顺序读取", step_one)
+        step_three = skill.split("3. **带出处抽取，禁止编造。**", 1)[1].split("4. **先逐份、再汇总。**", 1)[0]
+        self.assertIn("全部数据行", step_three)
+        self.assertIn("逐页读取文字和表格", step_three)
+        self.assertIn("实际读取原文并有出处依据", step_three)
+
+
 
 
 if __name__ == "__main__":

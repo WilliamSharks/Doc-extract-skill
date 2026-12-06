@@ -1,0 +1,68 @@
+name: Check and package doc-extract
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Run the full suite on Ubuntu
+        if: runner.os == 'Linux'
+        run: python3 -m unittest discover -s tests -v
+      - name: Run all portable tests on Windows
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -v -k PythonPackTests
+      - name: Package with the bash wrapper and Python on Ubuntu
+        if: runner.os == 'Linux'
+        run: |
+          bash scripts/pack_skill.sh
+          python3 scripts/pack_skill.py
+      - name: Package with Python on Windows
+        if: runner.os == 'Windows'
+        run: python scripts/pack_skill.py
+      - &verify_zip
+        name: Check the archive members and skill contents
+        shell: python
+        run: |
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          entry = "doc-extract/SKILL.md"
+          with ZipFile("dist/doc-extract-skill.zip") as archive:
+              members = archive.namelist()
+              print(members)
+              if [name for name in members if name != "doc-extract/"] != [entry]:
+                  raise SystemExit("Unexpected archive layout")
+              if archive.read(entry) != (Path(".agents/skills") / entry).read_bytes():
+                  raise SystemExit("Packaged skill differs from source")
+
+  artifact:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python3 scripts/pack_skill.py
+      - *verify_zip
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/doc-extract-skill.zip
+          archive: false
+          if-no-files-found: error
