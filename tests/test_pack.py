@@ -300,16 +300,31 @@ class PythonPackTests(PackTestCase):
             self.assertIn(phrase, skill)
             self.assertIn(phrase, readme)
 
+        for phrase in (
+            "同一次调用里连续",
+            "一次性交付",
+            "只确认文件能打开",
+            "能读到哪些表或页",
+            "不要在这一步把全部数据先通读完",
+            "实质阅读并进第 3 步抽取和核对",
+            "边抽边核",
+            "只抽查行数、关键单元格",
+        ):
+            self.assertIn(phrase, skill)
+        for phrase in (
+            "continuously in the same invocation",
+            "delivers all at once",
+            "only confirms that the file opens",
+            "which sheets or pages can be read",
+            "Do not read through all of the data at this step",
+            "Substantive reading proceeds into step 3 to extract and check",
+            "checking is done while extracting",
+            "only spot-checks the row count and key cells",
+        ):
+            self.assertIn(phrase, readme)
+
         for document in (skill, readme):
             with self.subTest(document="SKILL.md" if document is skill else "README.md"):
-                self.assertIn("同一次调用里连续", document)
-                self.assertIn("一次性交付", document)
-                self.assertIn("只确认文件能打开", document)
-                self.assertIn("能读到哪些表或页", document)
-                self.assertIn("不要在这一步把全部数据先通读完", document)
-                self.assertIn("实质阅读并进第 3 步抽取和核对", document)
-                self.assertIn("边抽边核", document)
-                self.assertIn("只抽查行数、关键单元格", document)
                 self.assertNotIn("初读", document)
                 self.assertNotIn("初次通读", document)
                 self.assertNotIn("不省略初读", document)
