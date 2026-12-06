@@ -306,9 +306,14 @@ class PythonPackTests(PackTestCase):
             "只确认文件能打开",
             "能读到哪些表或页",
             "不要在这一步把全部数据先通读完",
-            "实质阅读并进第 3 步抽取和核对",
+            "结构清楚",
+            "直接按结构解析",
             "边抽边核",
             "只抽查行数、关键单元格",
+            "修正值",
+            "不得静默选用",
+            "侧边 JSON",
+            "临时辅助脚本",
         ):
             self.assertIn(phrase, skill)
         for phrase in (
@@ -317,9 +322,15 @@ class PythonPackTests(PackTestCase):
             "only confirms that the file opens",
             "which sheets or pages can be read",
             "Do not read through all of the data at this step",
-            "Substantive reading proceeds into step 3 to extract and check",
+            "goes straight into extraction",
+            "direct structured parse",
             "checking is done while extracting",
             "only spot-checks the row count and key cells",
+            "helper script in the workbench",
+            "external extraction engine",
+            "sidecar JSON",
+            "修正值",
+            "not chosen silently",
         ):
             self.assertIn(phrase, readme)
 
@@ -332,7 +343,9 @@ class PythonPackTests(PackTestCase):
                 self.assertNotIn("对照原文核对", document)
                 self.assertNotIn("助手先确认可读范围，再按锁定的规范提取并核对出处。", document)
 
-        self.assertIn("不得省略步骤内容", skill)
+        self.assertIn("交付前抽查不得省略", skill)
+        self.assertIn("不要另接外部引擎", skill)
+        self.assertIn("脚本流水线", skill)
         self.assertIn("不是每做完一步就停下来向用户请示或等待同意", skill)
         self.assertIn("中途不要向用户逐项确认", skill)
         self.assertIn("不是向用户征求读取许可", skill)
