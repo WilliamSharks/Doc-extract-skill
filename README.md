@@ -1,26 +1,26 @@
-# 文档智能提取技能
+# Intelligent document extraction skill
 
-本技能让工作台助手按固定规程，从 Excel、Word 或 PDF 提取字段或明细，并支持多份文档汇总、导出以及按现有模板回填。目标是比没有技能、临时发挥更稳、更准。不要把未经实测的准确率写成已验证结论。
+This skill has the workbench assistant follow a fixed procedure to extract fields or line items from Excel, Word, or PDF files, and it supports aggregating multiple documents, exporting, and filling an existing template. The goal is to be steadier and more accurate than improvising without a skill. Do not present an accuracy rate that has not been measured as a verified conclusion.
 
-## 导入与调用
+## Import and invocation
 
 ### Codex
 
-在 Codex 中打开本仓库，或将 `.agents/skills/doc-extract/` 整个目录复制到 `~/.agents/skills/doc-extract/`。在对话中用 `$doc-extract` 调用，或用自然语言描述提取任务。
+Open this repository in Codex, or copy the entire `.agents/skills/doc-extract/` directory to `~/.agents/skills/doc-extract/`. In the conversation, invoke it with `$doc-extract`, or describe the extraction task in natural language.
 
 ### DeepSeek Harness
 
-在 DeepSeek Harness 中打开本仓库，即可通过项目级 `.agents/skills/doc-extract/` 发现技能。也可以将同一目录复制到 `~/.agents/skills/doc-extract/` 或 `~/.dsh/skills/doc-extract/`。Windows 对应 `%USERPROFILE%\.agents\skills\doc-extract` 或 `%USERPROFILE%\.dsh\skills\doc-extract`。在对话中用 `/doc-extract` 调用，或用自然语言描述提取任务。入口必须是 `…/doc-extract/SKILL.md`，不要把整仓根目录当作技能目录。
+Open this repository in DeepSeek Harness, and the skill can be discovered from the project-level `.agents/skills/doc-extract/`. You can also copy the same directory to `~/.agents/skills/doc-extract/` or `~/.dsh/skills/doc-extract/`. On Windows, the corresponding paths are `%USERPROFILE%\.agents\skills\doc-extract` or `%USERPROFILE%\.dsh\skills\doc-extract`. In the conversation, invoke it with `/doc-extract`, or describe the extraction task in natural language. The entry must be `…/doc-extract/SKILL.md`. Do not treat the repository root as the skill directory.
 
 ### Work Buddy
 
-在 Work Buddy 的「技能 → 添加技能 → 上传技能」中选择本地生成的 zip。发布后也可从 GitHub Release 下载 `doc-extract-skill.zip` 导入。包内入口为 `doc-extract/SKILL.md`。
+In Work Buddy, select the locally generated zip under 「技能 → 添加技能 → 上传技能」 (Skills → Add skill → Upload skill). After a release is published, you can also download `doc-extract-skill.zip` from the GitHub Release and import it. The entry inside the package is `doc-extract/SKILL.md`.
 
-也可以将 `.agents/skills/doc-extract/` 复制到项目 `.codebuddy/skills/doc-extract/` 或用户 `~/.codebuddy/skills/doc-extract/`（Windows 为 `%USERPROFILE%\.codebuddy\skills\doc-extract`）。若客户端使用 `~/.workbuddy/skills/` 或项目 `/.workbuddy/skills/`，以客户端实际目录为准。安装后用 `/skills` 查看，用 `/doc-extract` 调用，或用自然语言描述提取任务。
+You can also copy `.agents/skills/doc-extract/` to the project directory `.codebuddy/skills/doc-extract/` or the user directory `~/.codebuddy/skills/doc-extract/` (on Windows, `%USERPROFILE%\.codebuddy\skills\doc-extract`). If the client uses `~/.workbuddy/skills/` or the project directory `/.workbuddy/skills/`, the directory the client actually uses takes precedence. After installation, use `/skills` to view it, invoke it with `/doc-extract`, or describe the extraction task in natural language.
 
-## 打包与同步
+## Pack and sync
 
-在仓库根目录运行命令，默认输出 `dist/doc-extract-skill.zip`。`--output` 可指定其他文件。`--sync DIR` 可重复使用，每次都用当前技能替换 `DIR/doc-extract/`，清除其中的旧文件。`--sync-codebuddy DIR` 是兼容别名，可与 `--sync` 同用。
+Run the command from the repository root. The default output is `dist/doc-extract-skill.zip`. `--output` can name another file. `--sync DIR` can be repeated; each time, it replaces `DIR/doc-extract/` with the current skill and clears the old files in that directory. `--sync-codebuddy DIR` is a compatibility alias and can be used together with `--sync`.
 
 **Bash**
 
@@ -30,7 +30,7 @@ bash scripts/pack_skill.sh --output ./dist/doc-extract.zip
 bash scripts/pack_skill.sh --sync-codebuddy "$HOME/.codebuddy/skills" --sync "$HOME/.agents/skills" --sync "$HOME/.dsh/skills"
 ```
 
-**Windows 命令提示符（cmd）**
+**Windows Command Prompt (cmd)**
 
 ```bat
 python scripts/pack_skill.py
@@ -38,32 +38,32 @@ python scripts/pack_skill.py --output "%USERPROFILE%\Downloads\doc-extract.zip"
 python scripts/pack_skill.py --sync "%USERPROFILE%\.codebuddy\skills" --sync "%USERPROFILE%\.agents\skills" --sync "%USERPROFILE%\.dsh\skills"
 ```
 
-如使用 Windows Python 启动器，默认打包命令为 `py -3 scripts/pack_skill.py`，其他参数写法相同。
+If you use the Windows Python launcher, the default pack command is `py -3 scripts/pack_skill.py`, and the other arguments are written the same way.
 
-## 如何使用
+## How to use
 
-在对话中附上 Excel、Word 或 PDF。如有模板，一并附上并说明字段、列序和输出格式。材料齐全时，助手在同一次调用里连续完成六步并一次性交付：第 1 步只确认文件能打开、能读到哪些表或页，不要在这一步把全部数据先通读完；实质阅读并进第 3 步抽取和核对，边抽边核；交付前自检不再通读原文，也不把输出表或整份结果再逐行走一遍，若有输出文件只抽查行数、关键单元格和已标记的冲突项。交付清单使用「已提取」「留空」「待核」「未能读取」四个分类。
+Attach Excel, Word, or PDF files in the conversation. If you have a template, attach it as well and state the fields, the column order, and the output format. When the materials are complete, the assistant completes the six steps continuously in the same invocation and delivers all at once. Step 1 only confirms that the file opens and which sheets or pages can be read. Do not read through all of the data at this step. Substantive reading proceeds into step 3 to extract and check, and checking is done while extracting. Before delivery, the self-check does not read through the source again, and it does not walk the output table or the whole result row by row again. If there is an output file, the assistant only spot-checks the row count and key cells, and the items already marked as conflicts. The delivery list uses four categories: 「已提取」 (extracted), 「留空」 (left blank), 「待核」 (to be checked), and 「未能读取」 (could not be read).
 
-请将密钥和访问令牌留在自己的本机配置中，不要发送到聊天窗口。
+Keep keys and access tokens in your own local configuration. Do not send them to the chat window.
 
-### 最小使用示例（虚构）
+### Minimal usage example (fictional)
 
-> 请从附件《样品签收单.pdf》提取单号、签收人、件数，按这个列序返回一行，并注明出处。
+> Please extract the document number, the recipient, and the piece count from the attached file `样品签收单.pdf`. Return one row in that column order, and cite the source.
 
-假设第 1 页可读，第 2 页字迹模糊。先确认第 1 页能打开、第 2 页未能辨认，再按约定列序一次性交付，不要在确认可读范围时把全部数据先通读完。
+Assume page 1 can be read and the writing on page 2 is blurred. First confirm that page 1 opens and that page 2 cannot be made out, then deliver all at once in the agreed column order. Do not read through all of the data while confirming what can be read.
 
-| 单号 | 签收人 | 件数 |
+| Document number | Recipient | Piece count |
 | --- | --- | --- |
 | 样-007 | | |
 
-- **已提取**　单号为 `样-007`，见第 1 页表头。
-- **留空**　第 1 页签收人栏为空。
-- **待核**　第 1 页件数栏印有「2」，旁边手写「3」，需确认采用哪个值。
-- **未能读取**　第 2 页字迹模糊，无法辨认。
+- **已提取** (extracted): the document number is `样-007`, from the header on page 1.
+- **留空** (left blank): the recipient field on page 1 is empty.
+- **待核** (to be checked): the piece-count field on page 1 is printed as "2", with "3" handwritten beside it. Which value to use still needs to be confirmed.
+- **未能读取** (could not be read): page 2 is blurred and cannot be made out.
 
-### 模板回填注意点
+### Notes on filling a template
 
-- 直接采用用户模板或 `{字段名}` 占位符，保留列名和列序。
-- 原文没有的值留空，不得推测补齐。
-- 回填后若有输出文件，只抽查行数、关键单元格和已经标记的冲突项，不要抽查全部应填位置，也不要整表复核。
-- 只有对话能力时，提供可复制的表格或 JSON，并明确告知用户「未生成文件」。
+- Use the user's template or `{字段名}` placeholders directly. Keep the column names and the column order.
+- If the source has no value, leave it blank. Do not infer a value to fill it in.
+- After filling, if there is an output file, only spot-check the row count and key cells and the items already marked as conflicts. Do not spot-check every position that should be filled, and do not review the whole table.
+- When the assistant can only reply in the conversation, provide a table or JSON that can be copied, and tell the user explicitly: "No file was generated."
