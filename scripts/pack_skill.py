@@ -38,13 +38,13 @@ def sync_destinations(parents, source, output, parser):
     for parent in parents:
         destination = parent.resolve() / source.name
         if overlaps(destination, source) or overlaps(destination, output):
-            parser.error("同步目录不能与技能源目录或 zip 路径重叠")
+            parser.error("Sync destinations must not overlap the skill source or the ZIP path")
         if destination.is_symlink() or (destination.exists() and not destination.is_dir()):
-            parser.error("同步位置需要目录")
+            parser.error("The sync destination must be a directory")
         if destination in destinations:
             continue
         if any(overlaps(destination, other) for other in destinations):
-            parser.error("各同步目标目录不能相互包含")
+            parser.error("Sync destinations must not contain one another")
         destinations.append(destination)
     return destinations
 
@@ -88,20 +88,22 @@ def main():
     source = repo / ".agents" / "skills" / "doc-extract"
     parser = argparse.ArgumentParser(
         prog=os.environ.get("PACK_SKILL_PROG", "pack_skill.py"),
-        description="打包 doc-extract 技能",
+        description="Package the doc-extract skill",
     )
-    parser.add_argument("--output", type=Path, default=repo / "dist/doc-extract-skill.zip", help="zip 输出路径")
+    parser.add_argument("--output", type=Path, default=repo / "dist/doc-extract-skill.zip",
+                        help="Path to the output ZIP file")
     parser.add_argument("--sync", type=Path, action="append", default=[], metavar="DIR",
-                        help="同时更新 DIR/doc-extract/，可重复指定")
-    parser.add_argument("--sync-codebuddy", type=Path, metavar="DIR", help="同时更新 DIR/doc-extract/（兼容参数）")
+                        help="Update DIR/doc-extract/ (repeatable)")
+    parser.add_argument("--sync-codebuddy", type=Path, metavar="DIR",
+                        help="Compatibility alias for --sync")
     args = parser.parse_args()
 
     entry = source / "SKILL.md"
     if source != source.resolve() or entry.is_symlink() or not entry.is_file():
-        parser.error("技能源目录需要原始 SKILL.md 文件")
+        parser.error("The skill source must contain a regular SKILL.md file")
     output = args.output.parent.resolve() / args.output.name
     if output.is_dir() or overlaps(output, source):
-        parser.error("zip 输出路径须为技能源目录之外的文件")
+        parser.error("The ZIP output must be a file outside the skill source")
     if args.sync_codebuddy is not None:
         args.sync.append(args.sync_codebuddy)
     destinations = sync_destinations(args.sync, source, output, parser)
