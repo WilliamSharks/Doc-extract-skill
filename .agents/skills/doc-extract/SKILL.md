@@ -1,49 +1,92 @@
 ---
 name: doc-extract
-description: 在工作台中从 Excel、Word、PDF 提取结构化字段和明细，支持多文档汇总、导出和按模板回填。来源结构清楚且材料齐全（源文件，以及字段、列序或模板）时，先简短确认文件能打开及能读到哪些表或页，再直接抽取，并在同一次调用里一次交付。可使用工作台已有的读文件、理解与写文件能力；结构足以解析时直接按结构读取。冲突、修正和歧义列入「待核」，不得静默取值；缺项留空，不得编造。
+description: Use when extracting structured fields or line items from Excel, Word, or PDF files, combining documents, exporting results, or filling a template. Supports Chinese and other source languages. When the source files and the requested fields, column order, or template are available, deliver once in the same invocation. For clear layouts, briefly check which sheets or pages are readable, then parse the structure directly with the workbench tools. List conflicts, corrections, and ambiguities under "To be checked". Never silently choose a value. Leave missing values blank and never invent data.
 ---
 
-# 文档智能提取
+# Document extraction
 
-本技能只使用当前工作台助手已有的读文件、理解与写文件能力，提取 Excel、Word 或 PDF 的字段或明细，并支持多文档汇总、导出和按模板回填。这些能力包括在结构清楚时直接按结构解析，也包括在当次工作台里使用临时辅助脚本。不要另接外部引擎。脚本流水线和额外产出文件（例如侧边 JSON）不是必经步骤，除非用户明确要求这些文件。目标是交付更稳，并把冲突、修正和歧义显式标出来，而不是静默选定一个值。不要承诺未经实测的准确率数字，也不保证具体耗时。
+Use the current workbench's built-in tools to read, interpret, and write files. Apply the same extraction rules to Chinese and other source languages. You may use temporary helper scripts in the workbench. Do not connect an external extraction engine. A script pipeline is optional. Only create extra files, such as a sidecar JSON file, if the user explicitly requests them.
 
-当用户已附上源文件，并且已经给出字段、列序或模板时，必须在同一次调用里连续做完并一次性交付，中途不要向用户逐项确认。不是每做完一步就停下来向用户请示或等待同意。下面六步要守住的是可读范围、规范、出处、汇总、抽查和边界，不是六次停顿，也不是六段必须向用户复述的过程。可读范围、出处、留空、「待核」、四类清单和交付前抽查不得省略。来源结构清楚且材料齐全时，第 1 步只简短确认文件能打开、能读到哪些表或页，确认后直接抽取并一次性交付：不要额外通读全文，不要长篇逐步叙述，不要整表复核。结构不清楚、扫描件或版面混乱时，仍把该读的范围读完，但第 1 步仍然只确认可读范围，交付前仍然只做抽查。
+Never ask the user to paste keys or access tokens into chat. Do not read or use tokens for external products. Do not claim an accuracy rate you have not measured or promise a specific completion time.
 
-密钥和访问令牌不得要求用户发到聊天里。本技能不读取、不使用任何外部产品令牌。
+## Six-step procedure
 
-**按以下六步进行。材料齐全时不要在步骤之间停下来问用户。**
+When the user supplies the source files and the fields, column order, or template, work continuously in the same invocation and deliver everything at once. Do not ask the user to confirm individual items along the way. Do not stop after each step to ask for approval or narrate the procedure in detail.
 
-1. **先确认可读范围。** 这是助手自行做的内部确认，不是向用户征求读取许可。只确认文件能打开、能读到哪些表或页，不要在这一步把全部数据先通读完。加密、缺页、扫描不清或无法打开时，写明具体文件、页或所缺材料，只处理已核实部分。仅在缺少源文件、缺少提取要求，或文件确实无法读取且会影响后续交付时，才向用户说明障碍，并基于已核实部分继续交付或说明受阻点。材料齐全时，确认可读范围后直接进入抽取和回填。结构清楚时不要在这一步之后再安排一轮全文通读，也不要停下来叙述确认过程。
+Always establish what you can read, cite sources, leave missing values blank, flag uncertain values, and include all four delivery categories. Never skip the pre-delivery spot check. For clearly structured sources with complete instructions, go straight from the brief readability check to extraction. For scans, unclear structures, or disordered layouts, read the full relevant content in step 3. Keep steps 1 and 5 equally limited in both cases.
 
-2. **先锁定提取规范，再动笔。** 从用户要求和模板确定列名、列序、字段类型、单位、必填项与 `{字段名}` 占位符。区分单值字段与多行明细，复合表头保留层级。用户已给出字段或模板时直接采用，不要自行改列名或调换列序，也不要停下来向用户反问确认列名或列序。材料齐全且结构清楚时，规范在抽取时直接套用，不要把锁定规范写成抽取前的长篇说明，也不要为此先通读全文。
+1. **Confirm what you can read.**
 
-3. **带出处抽取，禁止编造。** 结构清楚且材料齐全时，用工作台已有的读文件、理解与写文件能力直接按结构解析并抽取，一次写入结果。可以按工作表、表格、字段标签或单元格取值。工作台里的临时辅助脚本可以使用，但不是必经步骤。不要另接外部引擎，不要把脚本流水线当成必经步骤，也不要额外写出用户没要的文件（例如侧边 JSON）。这样仍然是在读原文。所有填入结果必须在本步实际读取原文并有出处依据，严禁不读原文就填。每条结果保留能定位的页码、段落或「表名＋行号」。结构不清楚、扫描件或版面混乱时，再按载体把该读的范围读完：Excel 读取相关工作表、表头、单位和全部数据行；Word 按正文和表格的阅读顺序读取；PDF 逐页读取文字和表格，扫描页在已有识别能力下核读。同义列仅在含义明确时映射。保留编号前导零、金额单位和原值；只有日期、单位或格式可确定时才规范化。原文没有的值留空，不得编造。同一位置既有印制值又有「修正值」、手写改数，或同一字段出现两个冲突值、含义不清时，列入「待核」，把看到的值都写上，不得静默选用其中一个。边抽边核：在这一次抽取里同步完成出处、冲突和留空判断，不要抽完后再把整份结果对原文重读一遍。
+   Only confirm that each file opens and which sheets or pages you can read. Do this internally. Do not ask for permission to read the files. Do not read through all the data at this step.
 
-4. **先逐份、再汇总。** 单份按 `fields` 或按 `columns`、`rows` 组织。批量先逐份提取并保留文件归属，再按模板或约定列序合并。结构清楚且一次解析已经带上文件归属时，不要为了逐份再把每份重读一遍。不要用汇总值替代明细，不要在证据不足时合并重复项。
+   For encrypted files, missing pages, illegible scans, or files that will not open, identify the affected file, page, or missing material. Work only from verified content. Interrupt the user only if the source or extraction requirements are missing, or if an unreadable file affects delivery. Deliver what you can verify and explain any remaining obstacle. When the materials are complete, proceed directly to extraction and template filling without an extra full read or a pause to describe the check.
 
-5. **交付前自检。** 这是助手内部完成的抽查，不是交付前再向用户请示是否可以输出。交付前不要再通读原文，也不要把输出表或整份结果再逐行走一遍。若有输出文件，只抽查行数、关键单元格和已经标记的冲突项；不要抽查全部应填位置，也不要整表复核。发现不一致时，只回到相关出处位点修正，禁止为自检再通读整份源文件。要求导出时，在可用的文件工具中按模板列序生成新文件，按上述范围抽查后再交给用户；只有对话能力时，交付可复制的表格或 JSON，并写明实际文件是否已生成。
+2. **Define the extraction requirements before filling any fields.**
 
-6. **向用户交代边界。** 交付清单固定使用「已提取」「留空」「待核」「未能读取」四个分类。标明提取值的出处、留空原因、需确认的问题，以及无法读取的文件或页码。不要把未读到的内容写成确定值，也不要声称调用了外部引擎。修正、冲突和歧义必须出现在「待核」里并写明原因，不得静默选用。发现「待核」项时，先按这四类清单输出已完成结果并标注「待核」项及原因，不要为了逐项请示而卡住整单交付。
+   Use the request and template to identify column names and order, data types, units, required fields, and `{field_name}` placeholders. Distinguish single values from repeating line items. Preserve the hierarchy of multilevel headers.
 
-## 最小使用示例（虚构）
+   Use the supplied fields or template as given. Do not rename or reorder columns or ask the user to reconfirm them. When the structure and requirements are clear, apply them as you extract. Skip any lengthy preamble or separate read-through.
 
-> 请从附件《样品签收单.pdf》提取单号、签收人、件数，按这个列序返回一行，并注明出处。
+3. **Cite the source for every value. Never invent data.**
 
-假设第 1 页可读，第 2 页字迹模糊。先确认第 1 页能打开、第 2 页未能辨认，再按约定列序一次性交付，不要在确认可读范围时把全部数据先通读完。若该页结构清楚，确认可读范围后直接抽取，不要再通读一遍。
+   When the materials are complete and the structure is clear, parse the structure directly with the workbench tools. Read values by worksheet, table, field label, or cell and write the result in one pass. Reading structured data counts as reading the source. Read the source during this step and cite evidence for every value you enter. Never fill a field without reading the source. For each result, record a page number, paragraph, or sheet name and row number that locates the evidence.
 
-| 单号 | 签收人 | 件数 |
+   For unclear structures, scans, or irregular layouts, cover the entire relevant range.
+
+   - In Excel, read the relevant worksheets, headers, units, and all data rows.
+   - In Word, read the body text and tables in document order.
+   - In PDFs, read text and tables page by page. Use the workbench's available recognition tools to check scanned pages.
+
+   Map equivalent column names only when their meanings clearly match. Preserve leading zeros in identifiers, monetary units, and original values. Normalize dates, units, or formats only when the interpretation is certain. Leave missing values blank. Never guess, even for required fields.
+
+   Look for handwritten changes and labels such as `修正值` ("corrected value") in Chinese documents. When a printed value appears alongside a correction, record every value you see and its source under **To be checked**. Do the same for conflicting values or ambiguous meanings. Explain the issue and leave the disputed field blank. Never silently choose a value.
+
+   Check as you extract. Record sources, identify conflicts, and decide which fields to leave blank during the same pass. Do not compare the entire result with the source again after extraction.
+
+4. **Extract each document before combining results.**
+
+   For one document, use `fields` for single values or `columns` and `rows` for line items. For batches, keep each result tied to its file, then merge in the template or agreed column order. If a single structured pass already preserves file attribution, do not reread each document. Keep the line items even when totals are available. Do not merge apparent duplicates without sufficient evidence.
+
+5. **Spot-check before delivery.**
+
+   Perform this check internally without asking for approval to deliver. Do not reread the source before delivery. Do not go through the output table or the entire result row by row again.
+
+   If there is an output file, only spot-check the row count, key cells, and conflicts already flagged. Do not check every field that should be filled. Do not review the whole table. If you find a discrepancy, return only to the relevant source location to correct it. Never reread the entire source for this check.
+
+   For an export, use the available file tools to create a new file in template column order. Apply the limited spot check before handing it over. If only chat is available, provide a copyable table or JSON. State whether you actually created a file.
+
+6. **Report the results and their limits.**
+
+   Always include all four categories in the delivery checklist.
+
+   | Category | What to report |
+   | --- | --- |
+   | **Extracted** | Each value and where it appears in the source. |
+   | **Left blank** | Which fields lack a source value and why they are blank. |
+   | **To be checked** | Every observed alternative, its source, the reason for uncertainty, and what needs confirmation. |
+   | **Could not be read** | The affected files or pages and why they were unreadable. |
+
+   List all corrections, conflicts, and ambiguities under **To be checked**. Never silently choose a value. Do not present unread content as fact or claim to have used an external engine. Deliver the completed results with the four categories and the reasons for each unresolved item. Do not delay the entire delivery to ask about individual items.
+
+## Minimal usage example (fictional)
+
+> Extract the document number, recipient, and piece count from `SampleReceipt.pdf`. Return one row in that column order and cite the source.
+
+Page 1 is readable and clearly structured. Page 2 is too blurry to read. Confirm that scope briefly, then extract directly from page 1 and deliver the row and checklist together. Skip any separate read-through.
+
+| Document number | Recipient | Piece count |
 | --- | --- | --- |
-| 样-007 | | |
+| S-007 | | |
 
-- **已提取**　单号为 `样-007`，见第 1 页表头。
-- **留空**　第 1 页签收人栏为空。
-- **待核**　第 1 页件数栏印有「2」，旁边手写「3」，需确认采用哪个值。印制值旁另有「修正值」时同样列入「待核」，不得静默选用。
-- **未能读取**　第 2 页字迹模糊，无法辨认。
+- **Extracted** — The header on page 1 gives the document number as `S-007`.
+- **Left blank** — The recipient field on page 1 is empty.
+- **To be checked** — The piece count on page 1 shows a printed `2` and a handwritten `3`. Confirm which count applies. Leave the cell blank until confirmed. Treat a value marked as a correction the same way.
+- **Could not be read** — The writing on page 2 is too blurry to decipher.
 
-## 模板回填注意点
+## Notes on filling a template
 
-- 直接采用用户模板或 `{字段名}` 占位符，保留列名和列序。
-- 原文没有的值留空，不得推测补齐；严禁不读原文就填。
-- 印制值与「修正值」或其他冲突并存时列入「待核」，不得静默选用。
-- 回填后若有输出文件，只抽查行数、关键单元格和已经标记的冲突项，不要抽查全部应填位置，也不要整表复核。
-- 只有对话能力时，提供可复制的表格或 JSON，并明确告知用户「未生成文件」。
+- Use the supplied template or `{field_name}` placeholders. Preserve column names and order.
+- Read the source before filling any field. Leave missing values blank and never infer a replacement.
+- If a correction appears alongside a printed value or any values conflict, list all alternatives under **To be checked**. Never silently choose a value.
+- For an output file, only spot-check the row count, key cells, and conflicts already flagged. Do not check every target field or review the whole table.
+- If only chat is available, provide a copyable table or JSON and say "No file was generated."
